@@ -72,19 +72,27 @@ label{display:block;font-weight:600;margin-bottom:8px}
         var w = navigator.serviceWorker.controller || (reg.active && reg.active.state === "activated" ? reg.active : null);
         if (reg.installing || reg.waiting || !w) return nap(150).then(again);
         return ask(w, { q: "version" }, 2000).then(function (a) {
-          if (!a || a.v !== L.kid + "-2") return nap(1500).then(need).then(again);
-          ready = true;
+          if (!a || a.v !== L.kid + "-3") return nap(1500).then(need).then(again);
+          ready = true; if (!msg) return "ok";
           return ask(w, msg, 40000).then(function (b) { if (!b) throw new Error("no answer"); return b.r; });
         });
       });
     });
   }
   var ready = false, first;
-  function enter() {
-    var n = 0; try { n = +sessionStorage.getItem("orl-lock-n") || 0; sessionStorage.setItem("orl-lock-n", n + 1); } catch (e) {}
-    if (n >= 3) { form(); say("The app did not open. Please send a screenshot of this to Claude: code R" + n + "."); return; }
-if (n) location.replace(location.pathname + "?r=" + n + location.hash); else location.reload();
+  /* The key stays with this open page only. It is gone when the app is closed. */
+  function hold(m) { sessionStorage.setItem("orl-open", JSON.stringify({ kid: L.kid, m: btoa(String.fromCharCode.apply(null, new Uint8Array(m))), at: Date.now() + 240000 })); }
+  function held() {
+    try { var v = JSON.parse(sessionStorage.getItem("orl-open")); if (v && v.kid === L.kid && Date.now() - v.at < 60000 && !/^\?lock=/.test(location.search)) return un(v.m).buffer; sessionStorage.removeItem("orl-open"); } catch (e) {}
+    return null;
   }
+  function enter() {
+    var n = +sessionStorage.getItem("orl-lock-n") || 0, t; sessionStorage.setItem("orl-lock-n", n + 1);
+    if (n >= 3) { sessionStorage.removeItem("orl-open"); form(); say("The app did not open. Please send a screenshot of this to Claude: code R" + n + "."); return; }
+    t = location.pathname + (n ? "?r=" + n : "") + location.hash;
+    if (t === location.pathname + location.search + location.hash) location.reload(); else location.replace(t);
+  }
+  function give(m) { return first.then(function () { return worker({ q: "key", m: m }); }).then(function (r) { if (r !== "ok") throw new Error(r); hold(m); enter(); }); }
   function norm(s) { return s.normalize("NFKC").trim().toLowerCase().replace(/[\s\-\u2010-\u2015]+/g, "-"); }
   function unlock(pw) {
     var T = new TextEncoder();
@@ -97,15 +105,12 @@ if (n) location.replace(location.pathname + "?r=" + n + location.hash); else loc
     e.preventDefault(); $("go").disabled = true; try { sessionStorage.removeItem("orl-lock-n"); } catch (x) {} say("Checking…", 1);
     unlock($("p").value).then(function (m) {
       say("Opening…", 1);
-      return first.then(function () { return worker({ q: "key", m: m }); }).then(function (r) {
-        if (r === "ok") return enter();
-        say("The password is right, but the app did not open. Please send a screenshot of this to Claude: code " + r + ".");
-      }).catch(function (x) { say("The password is right, but the app did not open. Please send a screenshot of this to Claude: code " + (x && x.message || x) + "."); });
+      return give(m).catch(function (x) { say("The password is right, but the app did not open. Please send a screenshot of this to Claude: code " + (x && x.message || x) + "."); });
     }, function () { say("That password isn’t right. Check the words and try again."); $("p").select(); }).then(function () { $("go").disabled = false; });
   };
-  /* already unlocked on this device? The worker proves it by opening the first page */
-  var soon = setTimeout(form, 5000);
-  first = worker({ q: "test" }).then(function (r) { clearTimeout(soon); if (r === "ok" && $("p").value === "") return enter(); form(); }).catch(function () { clearTimeout(soon); form(); });
+  first = worker(null).catch(function () {});
+  var m = held();                                  /* the browser restarted the worker while the app was open: go straight on */
+  if (m) give(m).catch(form); else form();
 })();
 </script>
 </body>

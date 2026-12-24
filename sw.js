@@ -1,6 +1,6 @@
 /* Locked app. Every file on the server is encrypted; this worker decrypts it on the device after the
    password has been entered once, and keeps the saved copy for use with no internet. */
-var APP = "Otolaryngology-Review-Q-A", KID = "e08defc8cc0d", KEY = "orlqa", VER = KID + "-2";
+var APP = "Otolaryngology-Review-Q-A", KID = "e08defc8cc0d", KEY = "orlqa", VER = KID + "-3";
 var CACHE = KEY + "-offline", FONTS = KEY + "-fonts", LOCK = KEY + "-lock", MARK = "orl-lock-screen";
 var TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json; charset=utf-8", webmanifest: "application/manifest+json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", webp: "image/webp", woff2: "font/woff2" };
 var scope = self.registration.scope;
@@ -9,15 +9,16 @@ self.addEventListener("install", function (e) {
   self.skipWaiting();
   e.waitUntil(fetch(scope + "index.html", { cache: "no-store" }).then(function (r) { if (r.ok) return caches.open(LOCK).then(function (c) { return c.put(scope + "lock", r); }); }).catch(function () {}));
 });
-self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });
+self.addEventListener("activate", function (e) {
+  try { indexedDB.deleteDatabase("orl-lock"); } catch (x) {}          /* earlier versions kept the key on the device */
+  e.waitUntil(caches.delete("orl-lock-key").catch(function () {}).then(function () { return self.clients.claim(); }));
+});
 /* The lock screen talks to this worker: {q:"test"} asks whether it can open the app; {q:"key", m:bytes} hands it the key. */
 self.addEventListener("message", function (e) {
   var d = e.data, port = e.ports && e.ports[0];
   if (!port || !d || !d.q) return;
   if (d.q === "version") { port.postMessage({ v: VER }); return; }
-  var job = d.q === "key" ? useRaw(d.m).then(function () {
-    return caches.open("orl-lock-key").then(function (c) { return c.put(KEYURL, new Response(d.m)); }).catch(function (x) { why = "store " + x; });
-  }) : Promise.resolve();
+  var job = d.q === "key" ? useRaw(d.m) : Promise.resolve();
   var run = job.then(selfTest).catch(function (x) { return "key " + x; }).then(function (r) { port.postMessage({ v: VER, r: r }); });
   if (e.waitUntil) e.waitUntil(run);
 });
@@ -33,8 +34,9 @@ function selfTest() {
   });
 }
 
-/* the key, kept in this device's own storage */
-var keys = null, why = "", KEYURL = new URL("/orl-lock-key?" + KID, scope).href;
+/* The key is only in memory. The open page keeps it for as long as it is open, and hands it back when the
+   browser has restarted this worker in the meantime. */
+var keys = null, why = "", asking = null;
 function useRaw(m) {
   return Promise.all([
     crypto.subtle.importKey("raw", m.slice(0, 32), { name: "AES-GCM" }, false, ["decrypt"]),
@@ -43,23 +45,27 @@ function useRaw(m) {
 }
 function getKeys() {
   if (keys) return Promise.resolve(keys);
-  return caches.open("orl-lock-key").then(function (c) { return c.match(KEYURL); }).then(function (r) {
-    return r ? r.arrayBuffer().then(useRaw) : older();
-  }).catch(function (x) { why = "read " + x; return null; });
+  return asking || (asking = self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (cs) {
+    return new Promise(function (res) {
+      var left = cs.length; if (!left) return res(null);
+      setTimeout(function () { res(null); }, 1200);
+      cs.forEach(function (c) {
+        var h = new MessageChannel();
+        h.port1.onmessage = function (e) {
+          if (e.data) res(useRaw(Uint8Array.from(atob(e.data), function (x) { return x.charCodeAt(0); }).buffer)); else if (!--left) res(null);
+        };
+        c.postMessage("orl-key?", [h.port2]);
+      });
+    });
+  }).catch(function (x) { why = "ask " + x; return null; }).then(function (k) { asking = null; return k; }));
 }
-/* the first version of the lock kept the key in another place, which iPhone could not read here */
-function older() {
-  return new Promise(function (res) {
-    var q; try { q = indexedDB.open("orl-lock", 1); } catch (x) { return res(null); }
-    setTimeout(function () { res(null); }, 1500);
-    q.onupgradeneeded = function () { q.result.createObjectStore("k"); };
-    q.onerror = q.onblocked = function () { res(null); };
-    q.onsuccess = function () {
-      var db = q.result, g;
-      try { g = db.transaction("k").objectStore("k").get("main"); } catch (x) { db.close(); return res(null); }
-      g.onsuccess = function () { db.close(); var v = g.result; if (v && v.kid === KID && v.enc && v.mac) keys = { enc: v.enc, mac: v.mac }; res(keys); };
-      g.onerror = function () { db.close(); res(null); };
-    };
+/* every page of the app gets the guard: it closes the app again when it was opened anew or left for a while */
+var GUARD = "(function(){var K=\"orl-open\",AWAY=60000,S,D=document.documentElement;try{S=sessionStorage}catch(e){}\nfunction ok(){try{var v=JSON.parse(S.getItem(K));return v&&v.kid===\"e08defc8cc0d\"&&Date.now()-v.at<AWAY?v:null}catch(e){return null}}\nfunction lock(){D.style.display=\"none\";try{S.removeItem(K)}catch(e){}location.replace(location.pathname+\"?lock=\"+Date.now()+location.hash)}\nfunction tick(){var v=ok();if(!v){lock();return false}if(document.visibilityState===\"visible\"){v.at=Date.now();try{S.setItem(K,JSON.stringify(v))}catch(e){}}return true}\nif(!tick())return;\nS.removeItem(\"orl-lock-n\");if(/^\\?(r|lock)=/.test(location.search))history.replaceState(history.state,\"\",location.pathname+location.hash);\nvar gone=function(){var v=ok();if(v){v.at=Date.now();S.setItem(K,JSON.stringify(v))}};\ndocument.addEventListener(\"visibilitychange\",function(){document.visibilityState===\"visible\"?tick():gone()});\naddEventListener(\"pagehide\",gone);addEventListener(\"pageshow\",tick);addEventListener(\"focus\",tick);setInterval(tick,10000);\nvar W=navigator.serviceWorker;W.addEventListener(\"message\",function(e){if(e.data===\"orl-key?\"&&e.ports[0]){var v=ok();e.ports[0].postMessage(v?v.m:null)}});if(W.startMessages)W.startMessages()})();";
+function dress(r) {
+  if (!r || r.status !== 200 || !/html/.test(r.headers.get("Content-Type") || "")) return r;
+  return r.text().then(function (t) {
+    if (t.indexOf(MARK) < 0) t = t.replace("<head>", function () { return "<head><script>" + GUARD + "</scr" + "ipt>"; });
+    return new Response(t, { headers: { "Content-Type": TYPES.html, "Cache-Control": "no-store" } });
   });
 }
 
@@ -88,7 +94,11 @@ function secret(k, path, bust) {
   }).catch(function (x) { why = "open " + x; return null; });
 }
 function lockScreen() {
-  return fetch(scope + "index.html", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r; }).catch(function () {
+  return fetch(scope + "index.html", { cache: "no-cache" }).then(function (r) {
+    if (!r.ok) throw 0;
+    var copy = r.clone(); caches.open(LOCK).then(function (c) { return c.put(scope + "lock", copy); }).catch(function () {});   /* also right with no internet, after a password change */
+    return r;
+  }).catch(function () {
     return caches.open(LOCK).then(function (c) { return c.match(scope + "lock"); }).then(function (r) { return r || Response.error(); });
   });
 }
@@ -110,7 +120,8 @@ self.addEventListener("fetch", function (e) {
   if (u.origin !== location.origin || u.href.indexOf(scope) !== 0) return;
   if (u.pathname.indexOf("/basic-sciences/") >= 0) return;   /* only a pointer to the separate Basic Sciences app */
   var nav = req.mode === "navigate", key = u.origin + u.pathname, off = u.searchParams.get("offv");
-  e.respondWith(getKeys().then(function (k) {
+  if (nav && /^\?lock=/.test(u.search)) { e.respondWith(lockScreen()); return; }
+  var answer = getKeys().then(function (k) {
     if (!k) return nav ? lockScreen() : caches.open(CACHE).then(function (c) { return c.match(key); }).then(function (r) { return r && off === null ? r : fetch(req); });
     var path = pathOf(u);
     if (off !== null) return secret(k, path, off || "1").then(function (r) { return r || Response.error(); });
@@ -141,5 +152,6 @@ self.addEventListener("fetch", function (e) {
         });
       });
     });
-  }));
+  });
+  e.respondWith(nav ? answer.then(dress) : answer);
 });
