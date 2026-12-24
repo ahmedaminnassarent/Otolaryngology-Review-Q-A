@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="generator" content="orl-lock-screen">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Otolaryngology Review Q&amp;A</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Review Q&amp;A"><meta name="application-name" content="Review Q&amp;A">
+<meta name="theme-color" content="#141922">
+<link rel="manifest" href="/Otolaryngology-Review-Q-A/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/Otolaryngology-Review-Q-A/icons/qa-180.png">
+<link rel="icon" type="image/png" href="/Otolaryngology-Review-Q-A/icons/qa-180.png">
+<style>
+*{box-sizing:border-box}html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;display:flex;justify-content:center;background:#141922;color:#eef0f4;font:17px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding:calc(env(safe-area-inset-top) + 13vh) 24px calc(env(safe-area-inset-bottom) + 32px)}
+main{width:100%;max-width:360px}
+img{display:block;width:76px;height:76px;border-radius:17px;margin:0 0 22px}
+h1{font:600 29px/1.2 ui-serif,"New York",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+p{margin:0;color:#b3bac7}form{margin-top:28px}[hidden]{display:none!important}
+label{display:block;font-weight:600;margin-bottom:8px}
+.f{position:relative}
+#p{width:100%;height:52px;border-radius:12px;border:1px solid #5b6577;background:#1f2633;color:#fff;font:inherit;padding:0 72px 0 15px}
+#p:focus{outline:3px solid #d9b45b;outline-offset:1px;border-color:transparent}
+#s{position:absolute;right:4px;top:4px;height:44px;min-width:60px;border:0;background:none;color:#d9b45b;font:inherit;font-size:15px;font-weight:600;border-radius:9px}
+#go{width:100%;height:52px;margin-top:14px;border:0;border-radius:12px;background:#d9b45b;color:#171b23;font:inherit;font-weight:650}
+#go:disabled{opacity:.6}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#m{min-height:26px;margin-top:14px;color:#ffb4a8}#m.i{color:#b3bac7}
+.v{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+<img src="/Otolaryngology-Review-Q-A/icons/qa-180.png" alt="" width="76" height="76">
+<h1>Otolaryngology Review Q&amp;A</h1>
+<p id="d">Opening…</p>
+<form id="f" hidden>
+<input class="v" type="text" name="username" value="Review Q&amp;A" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+<label for="p">Password</label>
+<div class="f"><input id="p" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button id="s" type="button" aria-label="Show password">Show</button></div>
+<button id="go" type="submit">Open</button>
+</form>
+<p id="m" role="alert"></p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var BASE = "/Otolaryngology-Review-Q-A/", L = {"kid": "e08defc8cc0d", "n": 600000, "salt": "fGY5C9iqLSgQvKFqCGPROA==", "iv": "ImbFlAbN6s2cmYcE", "key": "rlKEsPs0onrTDv6JnMdsc25U0CZC7ZlgftnRtxK4CiDWTCaDz/LwlpTZ74tOD/Tpd3wsTnt/CGMUk51Xpkk4zWAvo3Pd5AGYIJjxpMZ84Gk="}, $ = function (i) { return document.getElementById(i); };
+  var say = function (t, info) { $("m").className = info ? "i" : ""; $("m").textContent = t; };
+  var form = function () { $("d").textContent = "This app is private. Enter the password to open it."; $("f").hidden = false; };
+  var un = function (s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); };
+  if (!window.crypto || !crypto.subtle || !("serviceWorker" in navigator) || !window.indexedDB || !window.DecompressionStream) {
+    $("d").textContent = "This browser can’t open the app. Use Safari or Chrome, up to date (iOS 16.4 or later), and not inside another app."; return;
+  }
+  function store(mode, fn) {
+    return new Promise(function (res, rej) {
+      var q = indexedDB.open("orl-lock", 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore("k"); };
+      q.onerror = function () { rej(q.error); };
+      q.onsuccess = function () {
+        var t = q.result.transaction("k", mode), r = fn(t.objectStore("k"));
+        t.oncomplete = function () { q.result.close(); res(r.result); }; t.onerror = t.onabort = function () { q.result.close(); rej(t.error); };
+      };
+    });
+  }
+  function ask(w) {
+    return new Promise(function (res) {
+      if (!w) return res(null);
+      var c = new MessageChannel(); c.port1.onmessage = function (e) { res(e.data); };
+      w.postMessage("lock?", [c.port2]); setTimeout(function () { res(null); }, 1500);
+    });
+  }
+  /* wait until the worker that can decrypt is in charge of this page (an older version may still be) */
+  var going = null;
+  function worker() { return going || (going = worker1().catch(function (e) { going = null; throw e; })); }
+  function worker1() {
+    var end = Date.now() + 25000;
+    return navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE }).then(function (reg) {
+      /* never message the old worker while the new one is waiting: that keeps the old one alive */
+      var nap = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+      return reg.update().catch(function () {}).then(function again() {
+        if (Date.now() > end) throw new Error("worker");
+        if (reg.installing || reg.waiting || !navigator.serviceWorker.controller) return nap(150).then(again);
+        return ask(navigator.serviceWorker.controller).then(function (k) {
+          return k === L.kid || nap(2500).then(function () { return reg.update().catch(function () {}); }).then(again);
+        });
+      });
+    });
+  }
+  function enter() {
+    var n = 0; try { n = +sessionStorage.getItem("orl-lock-n") || 0; } catch (e) {}
+    if (n >= 3) { try { sessionStorage.removeItem("orl-lock-n"); } catch (e) {} $("d").textContent = "The app could not be loaded. Check your internet connection, then close it and open it again."; return Promise.resolve(); }
+    return worker().then(function () { try { sessionStorage.setItem("orl-lock-n", n + 1); } catch (e) {} location.reload(); });
+  }
+  function norm(s) { return s.normalize("NFKC").trim().toLowerCase().replace(/[\s\-\u2010-\u2015]+/g, "-"); }
+  function unlock(pw) {
+    var T = new TextEncoder();
+    return crypto.subtle.importKey("raw", T.encode(norm(pw)), "PBKDF2", false, ["deriveKey"]).then(function (b) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: un(L.salt), iterations: L.n }, b, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    }).then(function (w) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: un(L.iv) }, w, un(L.key)); }).then(function (m) {
+      return Promise.all([crypto.subtle.importKey("raw", m.slice(0, 32), "AES-GCM", false, ["decrypt"]), crypto.subtle.importKey("raw", m.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])]);
+    });
+  }
+  $("s").onclick = function () { var h = $("p").type === "password"; $("p").type = h ? "text" : "password"; this.textContent = h ? "Hide" : "Show"; this.setAttribute("aria-label", h ? "Hide password" : "Show password"); };
+  $("f").onsubmit = function (e) {
+    e.preventDefault(); $("go").disabled = true; try { sessionStorage.removeItem("orl-lock-n"); } catch (x) {} say("Checking…", 1);
+    unlock($("p").value).then(function (k) {
+      say("Opening…", 1);
+      return store("readwrite", function (s) { return s.put({ kid: L.kid, enc: k[0], mac: k[1] }, "main"); }).then(enter).catch(function () { say("The password is right, but the app could not start. Close it, open it again and retry."); });
+    }, function () { say("That password isn’t right. Check the words and try again."); $("p").select(); }).then(function () { $("go").disabled = false; });
+  };
+  worker().catch(function () {});
+  store("readonly", function (s) { return s.get("main"); }).then(function (v) {
+    if (v && v.kid === L.kid) return enter().catch(function () { $("d").textContent = "The app could not start. Check your internet connection, then open it again."; });
+    form();
+  }).catch(form);
+})();
+</script>
+</body>
+</html>
