@@ -49,71 +49,63 @@ label{display:block;font-weight:600;margin-bottom:8px}
   var say = function (t, info) { $("m").className = info ? "i" : ""; $("m").textContent = t; };
   var form = function () { $("d").textContent = "This app is private. Enter the password to open it."; $("f").hidden = false; };
   var un = function (s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); };
-  if (!window.crypto || !crypto.subtle || !("serviceWorker" in navigator) || !window.indexedDB || !window.DecompressionStream) {
-    $("d").textContent = "This browser can’t open the app. Use Safari or Chrome, up to date (iOS 16.4 or later), and not inside another app."; return;
+  if (!window.crypto || !crypto.subtle || !("serviceWorker" in navigator) || !window.caches) {
+    $("d").textContent = "This browser can’t open the app. Use Safari or Chrome, up to date and not inside another app."; return;
   }
-  function store(mode, fn) {
-    return new Promise(function (res, rej) {
-      var q = indexedDB.open("orl-lock", 1);
-      q.onupgradeneeded = function () { q.result.createObjectStore("k"); };
-      q.onerror = function () { rej(q.error); };
-      q.onsuccess = function () {
-        var t = q.result.transaction("k", mode), r = fn(t.objectStore("k"));
-        t.oncomplete = function () { q.result.close(); res(r.result); }; t.onerror = t.onabort = function () { q.result.close(); rej(t.error); };
-      };
-    });
-  }
-  function ask(w) {
+  /* ask the background worker something; gives null if it does not answer */
+  function ask(w, msg, ms) {
     return new Promise(function (res) {
       if (!w) return res(null);
       var c = new MessageChannel(); c.port1.onmessage = function (e) { res(e.data); };
-      w.postMessage("lock?", [c.port2]); setTimeout(function () { res(null); }, 1500);
+      w.postMessage(msg, [c.port2]); setTimeout(function () { res(null); }, ms);
     });
   }
-  /* wait until the worker that can decrypt is in charge of this page (an older version may still be) */
-  var going = null;
-  function worker() { return going || (going = worker1().catch(function (e) { going = null; throw e; })); }
-  function worker1() {
-    var end = Date.now() + 25000;
+  /* wait until the worker that can decrypt is in charge of this page (an older version may still be), then its answer */
+  function worker(msg) {
+    var end = Date.now() + 30000;
     return navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE }).then(function (reg) {
       /* never message the old worker while the new one is waiting: that keeps the old one alive */
       var nap = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-      return reg.update().catch(function () {}).then(function again() {
-        if (Date.now() > end) throw new Error("worker");
-        if (reg.installing || reg.waiting || !navigator.serviceWorker.controller) return nap(150).then(again);
-        return ask(navigator.serviceWorker.controller).then(function (k) {
-          return k === L.kid || nap(2500).then(function () { return reg.update().catch(function () {}); }).then(again);
+      var need = function () { return reg.update().catch(function () {}); };
+      return (ready ? Promise.resolve() : need()).then(function again() {
+        if (Date.now() > end) throw new Error("the background part did not start");
+        var w = navigator.serviceWorker.controller || (reg.active && reg.active.state === "activated" ? reg.active : null);
+        if (reg.installing || reg.waiting || !w) return nap(150).then(again);
+        return ask(w, { q: "version" }, 2000).then(function (a) {
+          if (!a || a.v !== L.kid + "-2") return nap(1500).then(need).then(again);
+          ready = true;
+          return ask(w, msg, 40000).then(function (b) { if (!b) throw new Error("no answer"); return b.r; });
         });
       });
     });
   }
+  var ready = false, first;
   function enter() {
-    var n = 0; try { n = +sessionStorage.getItem("orl-lock-n") || 0; } catch (e) {}
-    if (n >= 3) { try { sessionStorage.removeItem("orl-lock-n"); } catch (e) {} $("d").textContent = "The app could not be loaded. Check your internet connection, then close it and open it again."; return Promise.resolve(); }
-    return worker().then(function () { try { sessionStorage.setItem("orl-lock-n", n + 1); } catch (e) {} location.reload(); });
+    var n = 0; try { n = +sessionStorage.getItem("orl-lock-n") || 0; sessionStorage.setItem("orl-lock-n", n + 1); } catch (e) {}
+    if (n >= 3) { form(); say("The app did not open. Please send a screenshot of this to Claude: code R" + n + "."); return; }
+if (n) location.replace(location.pathname + "?r=" + n + location.hash); else location.reload();
   }
   function norm(s) { return s.normalize("NFKC").trim().toLowerCase().replace(/[\s\-\u2010-\u2015]+/g, "-"); }
   function unlock(pw) {
     var T = new TextEncoder();
     return crypto.subtle.importKey("raw", T.encode(norm(pw)), "PBKDF2", false, ["deriveKey"]).then(function (b) {
       return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: un(L.salt), iterations: L.n }, b, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-    }).then(function (w) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: un(L.iv) }, w, un(L.key)); }).then(function (m) {
-      return Promise.all([crypto.subtle.importKey("raw", m.slice(0, 32), "AES-GCM", false, ["decrypt"]), crypto.subtle.importKey("raw", m.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])]);
-    });
+    }).then(function (w) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: un(L.iv) }, w, un(L.key)); });
   }
   $("s").onclick = function () { var h = $("p").type === "password"; $("p").type = h ? "text" : "password"; this.textContent = h ? "Hide" : "Show"; this.setAttribute("aria-label", h ? "Hide password" : "Show password"); };
   $("f").onsubmit = function (e) {
     e.preventDefault(); $("go").disabled = true; try { sessionStorage.removeItem("orl-lock-n"); } catch (x) {} say("Checking…", 1);
-    unlock($("p").value).then(function (k) {
+    unlock($("p").value).then(function (m) {
       say("Opening…", 1);
-      return store("readwrite", function (s) { return s.put({ kid: L.kid, enc: k[0], mac: k[1] }, "main"); }).then(enter).catch(function () { say("The password is right, but the app could not start. Close it, open it again and retry."); });
+      return first.then(function () { return worker({ q: "key", m: m }); }).then(function (r) {
+        if (r === "ok") return enter();
+        say("The password is right, but the app did not open. Please send a screenshot of this to Claude: code " + r + ".");
+      }).catch(function (x) { say("The password is right, but the app did not open. Please send a screenshot of this to Claude: code " + (x && x.message || x) + "."); });
     }, function () { say("That password isn’t right. Check the words and try again."); $("p").select(); }).then(function () { $("go").disabled = false; });
   };
-  worker().catch(function () {});
-  store("readonly", function (s) { return s.get("main"); }).then(function (v) {
-    if (v && v.kid === L.kid) return enter().catch(function () { $("d").textContent = "The app could not start. Check your internet connection, then open it again."; });
-    form();
-  }).catch(form);
+  /* already unlocked on this device? The worker proves it by opening the first page */
+  var soon = setTimeout(form, 5000);
+  first = worker({ q: "test" }).then(function (r) { clearTimeout(soon); if (r === "ok" && $("p").value === "") return enter(); form(); }).catch(function () { clearTimeout(soon); form(); });
 })();
 </script>
 </body>
