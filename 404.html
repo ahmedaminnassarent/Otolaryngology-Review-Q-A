@@ -60,26 +60,44 @@ label{display:block;font-weight:600;margin-bottom:8px}
       w.postMessage(msg, [c.port2]); setTimeout(function () { res(null); }, ms);
     });
   }
-  /* wait until the worker that can decrypt is in charge of this page (an older version may still be), then its answer */
+  var nap = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  /* version 4 opens from the saved copy without asking the internet; version 3 still works, slowly */
+  function ver(a) { var v = a && a.v ? a.v.split("-") : []; return v[0] === L.kid ? +v[1] : 0; }
+  function send(w, msg) {
+    if (!msg) return "ok";
+    return ask(w, msg, 40000).then(function (b) { return b || ask(w, msg, 15000); }).then(function (b) { if (!b) throw new Error("no answer"); return b.r; });
+  }
   function worker(msg) {
-    var end = Date.now() + 30000;
-    return navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE }).then(function (reg) {
-      /* never message the old worker while the new one is waiting: that keeps the old one alive */
-      var nap = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-      var need = function () { return reg.update().catch(function () {}); };
-      return (ready ? Promise.resolve() : need()).then(function again() {
-        if (Date.now() > end) throw new Error("the background part did not start");
-        var w = navigator.serviceWorker.controller || (reg.active && reg.active.state === "activated" ? reg.active : null);
-        if (reg.installing || reg.waiting || !w) return nap(150).then(again);
-        return ask(w, { q: "version" }, 2000).then(function (a) {
-          if (!a || a.v !== L.kid + "-3") return nap(1500).then(need).then(again);
-          ready = true; if (!msg) return "ok";
-          return ask(w, msg, 40000).then(function (b) { if (!b) throw new Error("no answer"); return b.r; });
-        });
-      });
+    var c = navigator.serviceWorker.controller;
+    /* the worker already in charge answers at once; nothing here waits for the internet */
+    return (c ? ask(c, { q: "version" }, 3000).then(function (a) { return a || ask(c, { q: "version" }, 3000); }) : Promise.resolve(null)).then(function (a) {
+      return ver(a) >= 4 ? send(c, msg) : arrive(msg);
     });
   }
-  var ready = false, first;
+  /* first visit, or an older worker is still in charge: wait for the new one */
+  function arrive(msg) {
+    var t0 = Date.now(), last = 0;
+    return navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE }).then(function (reg) {
+      var need = function () { if (Date.now() - last > 4000) { last = Date.now(); reg.update().catch(function () {}); } };
+      return (function again() {
+        var gone = Date.now() - t0, w = navigator.serviceWorker.controller || (reg.active && reg.active.state === "activated" ? reg.active : null);
+        if (gone > 45000) throw new Error("the background part did not start");
+        if ((reg.installing || reg.waiting || !w) && gone < 12000 || !w) return nap(150).then(again);
+        return ask(w, { q: "version" }, 3000).then(function (a) {
+          var v = ver(a); if (v >= 4 || v === 3 && gone > 12000) return send(w, msg);
+          need(); return nap(400).then(again);
+        });
+      })();
+    });
+  }
+  /* the worker may have been restarted while this page is opening the app */
+  navigator.serviceWorker.addEventListener("message", function (e) {
+    if (e.data !== "orl-key?" || !e.ports[0]) return;
+    var v = null; try { v = JSON.parse(sessionStorage.getItem("orl-open")); } catch (x) {}
+    e.ports[0].postMessage(v && v.kid === L.kid && Date.now() - v.at < 60000 ? v.m : null);
+  });
+  if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();
+  var first;
   /* The key stays with this open page only. It is gone when the app is closed. */
   function hold(m) { sessionStorage.setItem("orl-open", JSON.stringify({ kid: L.kid, m: btoa(String.fromCharCode.apply(null, new Uint8Array(m))), at: Date.now() + 240000 })); }
   function held() {
@@ -92,7 +110,7 @@ label{display:block;font-weight:600;margin-bottom:8px}
     t = location.pathname + (n ? "?r=" + n : "") + location.hash;
     if (t === location.pathname + location.search + location.hash) location.reload(); else location.replace(t);
   }
-  function give(m) { return first.then(function () { return worker({ q: "key", m: m }); }).then(function (r) { if (r !== "ok") throw new Error(r); hold(m); enter(); }); }
+  function give(m) { return worker({ q: "key", m: m }).then(function (r) { if (r !== "ok") throw new Error(r); hold(m); enter(); }); }
   function norm(s) { return s.normalize("NFKC").trim().toLowerCase().replace(/[\s\-\u2010-\u2015]+/g, "-"); }
   function unlock(pw) {
     var T = new TextEncoder();
@@ -105,10 +123,10 @@ label{display:block;font-weight:600;margin-bottom:8px}
     e.preventDefault(); $("go").disabled = true; try { sessionStorage.removeItem("orl-lock-n"); } catch (x) {} say("Checking…", 1);
     unlock($("p").value).then(function (m) {
       say("Opening…", 1);
-      return give(m).catch(function (x) { say("The password is right, but the app did not open. Please send a screenshot of this to Claude: code " + (x && x.message || x) + "."); });
+      return give(m).catch(function (x) { if (/^nosaved/.test(x && x.message)) return say("The password is right, but the app is not saved on this device yet and the internet is not answering. Connect, open the app once and wait for “Ready offline”."); say("The password is right, but the app did not open. Please send a screenshot of this to Claude: code " + (x && x.message || x) + "."); });
     }, function () { say("That password isn’t right. Check the words and try again."); $("p").select(); }).then(function () { $("go").disabled = false; });
   };
-  first = worker(null).catch(function () {});
+  first = worker(null).catch(function () {});     /* wakes the worker while the password is typed */
   var m = held();                                  /* the browser restarted the worker while the app was open: go straight on */
   if (m) give(m).catch(form); else form();
 })();

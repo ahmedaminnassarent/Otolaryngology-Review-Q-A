@@ -1,17 +1,21 @@
 /* Locked app. Every file on the server is encrypted; this worker decrypts it on the device after the
    password has been entered once, and keeps the saved copy for use with no internet. */
-var APP = "Otolaryngology-Review-Q-A", KID = "e08defc8cc0d", KEY = "orlqa", VER = KID + "-3";
+var APP = "Otolaryngology-Review-Q-A", KID = "e08defc8cc0d", KEY = "orlqa", VER = KID + "-4";
 var CACHE = KEY + "-offline", FONTS = KEY + "-fonts", LOCK = KEY + "-lock", MARK = "orl-lock-screen";
 var TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json; charset=utf-8", webmanifest: "application/manifest+json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", webp: "image/webp", woff2: "font/woff2" };
 var scope = self.registration.scope;
 
-self.addEventListener("install", function (e) {
-  self.skipWaiting();
-  e.waitUntil(fetch(scope + "index.html", { cache: "no-store" }).then(function (r) { if (r.ok) return caches.open(LOCK).then(function (c) { return c.put(scope + "lock", r); }); }).catch(function () {}));
-});
+/* The lock screen is part of this file, so it opens at once, with or without internet. */
+var SHELL = "<!DOCTYPE html>\n<html lang=\"en-GB\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex, nofollow\"><meta name=\"generator\" content=\"orl-lock-screen\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>Otolaryngology Review Q&amp;A<\/title>\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\"><meta name=\"mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"apple-mobile-web-app-title\" content=\"Review Q&amp;A\"><meta name=\"application-name\" content=\"Review Q&amp;A\">\n<meta name=\"theme-color\" content=\"#141922\">\n<link rel=\"manifest\" href=\"/Otolaryngology-Review-Q-A/manifest.webmanifest\">\n<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/Otolaryngology-Review-Q-A/icons/qa-180.png\">\n<link rel=\"icon\" type=\"image/png\" href=\"/Otolaryngology-Review-Q-A/icons/qa-180.png\">\n<style>\n*{box-sizing:border-box}html{height:100%;-webkit-text-size-adjust:100%}\nbody{margin:0;min-height:100%;display:flex;justify-content:center;background:#141922;color:#eef0f4;font:17px/1.5 -apple-system,system-ui,\"Segoe UI\",Roboto,sans-serif;padding:calc(env(safe-area-inset-top) + 13vh) 24px calc(env(safe-area-inset-bottom) + 32px)}\nmain{width:100%;max-width:360px}\nimg{display:block;width:76px;height:76px;border-radius:17px;margin:0 0 22px}\nh1{font:600 29px/1.2 ui-serif,\"New York\",Georgia,serif;margin:0 0 6px;text-wrap:balance}\np{margin:0;color:#b3bac7}form{margin-top:28px}[hidden]{display:none!important}\nlabel{display:block;font-weight:600;margin-bottom:8px}\n.f{position:relative}\n#p{width:100%;height:52px;border-radius:12px;border:1px solid #5b6577;background:#1f2633;color:#fff;font:inherit;padding:0 72px 0 15px}\n#p:focus{outline:3px solid #d9b45b;outline-offset:1px;border-color:transparent}\n#s{position:absolute;right:4px;top:4px;height:44px;min-width:60px;border:0;background:none;color:#d9b45b;font:inherit;font-size:15px;font-weight:600;border-radius:9px}\n#go{width:100%;height:52px;margin-top:14px;border:0;border-radius:12px;background:#d9b45b;color:#171b23;font:inherit;font-weight:650}\n#go:disabled{opacity:.6}button:focus-visible{outline:3px solid #fff;outline-offset:2px}\n#m{min-height:26px;margin-top:14px;color:#ffb4a8}#m.i{color:#b3bac7}\n.v{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}\n<\/style>\n<\/head>\n<body>\n<main>\n<img src=\"/Otolaryngology-Review-Q-A/icons/qa-180.png\" alt=\"\" width=\"76\" height=\"76\">\n<h1>Otolaryngology Review Q&amp;A<\/h1>\n<p id=\"d\">Opening\u2026<\/p>\n<form id=\"f\" hidden>\n<input class=\"v\" type=\"text\" name=\"username\" value=\"Review Q&amp;A\" autocomplete=\"username\" tabindex=\"-1\" aria-hidden=\"true\" readonly>\n<label for=\"p\">Password<\/label>\n<div class=\"f\"><input id=\"p\" name=\"password\" type=\"password\" autocomplete=\"current-password\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\" required><button id=\"s\" type=\"button\" aria-label=\"Show password\">Show<\/button><\/div>\n<button id=\"go\" type=\"submit\">Open<\/button>\n<\/form>\n<p id=\"m\" role=\"alert\"><\/p>\n<\/main>\n<script>\n(function () {\n  \"use strict\";\n  var BASE = \"/Otolaryngology-Review-Q-A/\", L = {\"kid\": \"e08defc8cc0d\", \"n\": 600000, \"salt\": \"WnTqv108TpxMc3wZmB3LXQ==\", \"iv\": \"ODA6eRnMB8VDfTGf\", \"key\": \"U+sUk7lBo0GYD2Kmn+4+D4RYh6TKCEoH9NKp1QT4zPfvdKYqV38dIFOTEhTnNlH79xntrnW4OkiKikkG5y5uK/XFhUn7gSAaQXC0rJ5VmgM=\"}, $ = function (i) { return document.getElementById(i); };\n  var say = function (t, info) { $(\"m\").className = info ? \"i\" : \"\"; $(\"m\").textContent = t; };\n  var form = function () { $(\"d\").textContent = \"This app is private. Enter the password to open it.\"; $(\"f\").hidden = false; };\n  var un = function (s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); };\n  if (!window.crypto || !crypto.subtle || !(\"serviceWorker\" in navigator) || !window.caches) {\n    $(\"d\").textContent = \"This browser can\u2019t open the app. Use Safari or Chrome, up to date and not inside another app.\"; return;\n  }\n  /* ask the background worker something; gives null if it does not answer */\n  function ask(w, msg, ms) {\n    return new Promise(function (res) {\n      if (!w) return res(null);\n      var c = new MessageChannel(); c.port1.onmessage = function (e) { res(e.data); };\n      w.postMessage(msg, [c.port2]); setTimeout(function () { res(null); }, ms);\n    });\n  }\n  var nap = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };\n  /* version 4 opens from the saved copy without asking the internet; version 3 still works, slowly */\n  function ver(a) { var v = a && a.v ? a.v.split(\"-\") : []; return v[0] === L.kid ? +v[1] : 0; }\n  function send(w, msg) {\n    if (!msg) return \"ok\";\n    return ask(w, msg, 40000).then(function (b) { return b || ask(w, msg, 15000); }).then(function (b) { if (!b) throw new Error(\"no answer\"); return b.r; });\n  }\n  function worker(msg) {\n    var c = navigator.serviceWorker.controller;\n    /* the worker already in charge answers at once; nothing here waits for the internet */\n    return (c ? ask(c, { q: \"version\" }, 3000).then(function (a) { return a || ask(c, { q: \"version\" }, 3000); }) : Promise.resolve(null)).then(function (a) {\n      return ver(a) >= 4 ? send(c, msg) : arrive(msg);\n    });\n  }\n  /* first visit, or an older worker is still in charge: wait for the new one */\n  function arrive(msg) {\n    var t0 = Date.now(), last = 0;\n    return navigator.serviceWorker.register(BASE + \"sw.js\", { scope: BASE }).then(function (reg) {\n      var need = function () { if (Date.now() - last > 4000) { last = Date.now(); reg.update().catch(function () {}); } };\n      return (function again() {\n        var gone = Date.now() - t0, w = navigator.serviceWorker.controller || (reg.active && reg.active.state === \"activated\" ? reg.active : null);\n        if (gone > 45000) throw new Error(\"the background part did not start\");\n        if ((reg.installing || reg.waiting || !w) && gone < 12000 || !w) return nap(150).then(again);\n        return ask(w, { q: \"version\" }, 3000).then(function (a) {\n          var v = ver(a); if (v >= 4 || v === 3 && gone > 12000) return send(w, msg);\n          need(); return nap(400).then(again);\n        });\n      })();\n    });\n  }\n  /* the worker may have been restarted while this page is opening the app */\n  navigator.serviceWorker.addEventListener(\"message\", function (e) {\n    if (e.data !== \"orl-key?\" || !e.ports[0]) return;\n    var v = null; try { v = JSON.parse(sessionStorage.getItem(\"orl-open\")); } catch (x) {}\n    e.ports[0].postMessage(v && v.kid === L.kid && Date.now() - v.at < 60000 ? v.m : null);\n  });\n  if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();\n  var first;\n  /* The key stays with this open page only. It is gone when the app is closed. */\n  function hold(m) { sessionStorage.setItem(\"orl-open\", JSON.stringify({ kid: L.kid, m: btoa(String.fromCharCode.apply(null, new Uint8Array(m))), at: Date.now() + 240000 })); }\n  function held() {\n    try { var v = JSON.parse(sessionStorage.getItem(\"orl-open\")); if (v && v.kid === L.kid && Date.now() - v.at < 60000 && !/^\\?lock=/.test(location.search)) return un(v.m).buffer; sessionStorage.removeItem(\"orl-open\"); } catch (e) {}\n    return null;\n  }\n  function enter() {\n    var n = +sessionStorage.getItem(\"orl-lock-n\") || 0, t; sessionStorage.setItem(\"orl-lock-n\", n + 1);\n    if (n >= 3) { sessionStorage.removeItem(\"orl-open\"); form(); say(\"The app did not open. Please send a screenshot of this to Claude: code R\" + n + \".\"); return; }\n    t = location.pathname + (n ? \"?r=\" + n : \"\") + location.hash;\n    if (t === location.pathname + location.search + location.hash) location.reload(); else location.replace(t);\n  }\n  function give(m) { return worker({ q: \"key\", m: m }).then(function (r) { if (r !== \"ok\") throw new Error(r); hold(m); enter(); }); }\n  function norm(s) { return s.normalize(\"NFKC\").trim().toLowerCase().replace(/[\\s\\-\\u2010-\\u2015]+/g, \"-\"); }\n  function unlock(pw) {\n    var T = new TextEncoder();\n    return crypto.subtle.importKey(\"raw\", T.encode(norm(pw)), \"PBKDF2\", false, [\"deriveKey\"]).then(function (b) {\n      return crypto.subtle.deriveKey({ name: \"PBKDF2\", hash: \"SHA-256\", salt: un(L.salt), iterations: L.n }, b, { name: \"AES-GCM\", length: 256 }, false, [\"decrypt\"]);\n    }).then(function (w) { return crypto.subtle.decrypt({ name: \"AES-GCM\", iv: un(L.iv) }, w, un(L.key)); });\n  }\n  $(\"s\").onclick = function () { var h = $(\"p\").type === \"password\"; $(\"p\").type = h ? \"text\" : \"password\"; this.textContent = h ? \"Hide\" : \"Show\"; this.setAttribute(\"aria-label\", h ? \"Hide password\" : \"Show password\"); };\n  $(\"f\").onsubmit = function (e) {\n    e.preventDefault(); $(\"go\").disabled = true; try { sessionStorage.removeItem(\"orl-lock-n\"); } catch (x) {} say(\"Checking\u2026\", 1);\n    unlock($(\"p\").value).then(function (m) {\n      say(\"Opening\u2026\", 1);\n      return give(m).catch(function (x) { if (/^nosaved/.test(x && x.message)) return say(\"The password is right, but the app is not saved on this device yet and the internet is not answering. Connect, open the app once and wait for \u201cReady offline\u201d.\"); say(\"The password is right, but the app did not open. Please send a screenshot of this to Claude: code \" + (x && x.message || x) + \".\"); });\n    }, function () { say(\"That password isn\u2019t right. Check the words and try again.\"); $(\"p\").select(); }).then(function () { $(\"go\").disabled = false; });\n  };\n  first = worker(null).catch(function () {});     /* wakes the worker while the password is typed */\n  var m = held();                                  /* the browser restarted the worker while the app was open: go straight on */\n  if (m) give(m).catch(form); else form();\n})();\n<\/script>\n<\/body>\n<\/html>\n";
+self.addEventListener("install", function () { self.skipWaiting(); });
+/* A request that cannot hang: on Wi-Fi without internet a plain fetch may wait for minutes. */
+function timed(req, opt, head, total) {
+  var a = new AbortController(), t = setTimeout(function () { a.abort(); }, head), o = Object.assign({}, opt || {}, { signal: a.signal });
+  return fetch(req, o).then(function (r) { clearTimeout(t); setTimeout(function () { a.abort(); }, total); return r; }, function (x) { clearTimeout(t); throw x; });
+}
 self.addEventListener("activate", function (e) {
   try { indexedDB.deleteDatabase("orl-lock"); } catch (x) {}          /* earlier versions kept the key on the device */
-  e.waitUntil(caches.delete("orl-lock-key").catch(function () {}).then(function () { return self.clients.claim(); }));
+  e.waitUntil(Promise.all([caches.delete("orl-lock-key"), caches.delete(LOCK)]).catch(function () {}).then(function () { return self.clients.claim(); }));
 });
 /* The lock screen talks to this worker: {q:"test"} asks whether it can open the app; {q:"key", m:bytes} hands it the key. */
 self.addEventListener("message", function (e) {
@@ -27,9 +31,9 @@ function selfTest() {
   return getKeys().then(function (k) {
     if (!k) return "nokey";
     why = "";
-    return secret(k, "index.html").then(function (r) {
-      if (r) return "ok";
-      return caches.open(CACHE).then(function (c) { return c.match(scope + "index.html"); }).then(real).then(function (h) { return h ? "ok" : why || "unknown"; });
+    /* the saved copy is enough: the internet is asked only when nothing is saved */
+    return caches.open(CACHE).then(function (c) { return c.match(scope + "index.html"); }).then(real).catch(function () { return null; }).then(function (h) {
+      return h ? "ok" : secret(k, "index.html").then(function (r) { return r ? "ok" : "nosaved " + why; });
     });
   });
 }
@@ -79,7 +83,7 @@ function secret(k, path, bust) {
   var te = new TextEncoder(), id = te.encode(APP + "/" + path);
   return crypto.subtle.sign("HMAC", k.mac, id).then(function (h) {
     var n = Array.prototype.map.call(new Uint8Array(h).slice(0, 16), function (b) { return (b + 256).toString(16).slice(1); }).join("");
-    return fetch(scope + "d/" + n + ".bin" + (bust ? "?v=" + encodeURIComponent(bust) : ""), { cache: bust ? "no-store" : "no-cache" });
+    return timed(scope + "d/" + n + ".bin" + (bust ? "?v=" + encodeURIComponent(bust) : ""), { cache: bust ? "no-store" : "no-cache" }, bust ? 25000 : 10000, bust ? 180000 : 60000);
   }).then(function (r) {
     if (!r.ok) { why = "server " + r.status; return null; }
     return r.arrayBuffer().then(function (b) {
@@ -93,15 +97,7 @@ function secret(k, path, bust) {
     });
   }).catch(function (x) { why = "open " + x; return null; });
 }
-function lockScreen() {
-  return fetch(scope + "index.html", { cache: "no-cache" }).then(function (r) {
-    if (!r.ok) throw 0;
-    var copy = r.clone(); caches.open(LOCK).then(function (c) { return c.put(scope + "lock", copy); }).catch(function () {});   /* also right with no internet, after a password change */
-    return r;
-  }).catch(function () {
-    return caches.open(LOCK).then(function (c) { return c.match(scope + "lock"); }).then(function (r) { return r || Response.error(); });
-  });
-}
+function lockScreen() { return Promise.resolve(new Response(SHELL, { headers: { "Content-Type": TYPES.html, "Cache-Control": "no-store" } })); }
 /* the older, unlocked version of this app may have saved the lock screen in place of the first page */
 function real(r) { return !r ? null : r.clone().text().then(function (t) { return t.indexOf(MARK) >= 0 ? null : r; }); }
 
@@ -112,7 +108,7 @@ self.addEventListener("fetch", function (e) {
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) {
     e.respondWith(caches.open(FONTS).then(function (c) {
       return c.match(req, { ignoreVary: true }).then(function (hit) {
-        return hit || fetch(req).then(function (r) { if (r && (r.ok || r.type === "opaque")) c.put(req, r.clone()); return r; });
+        return hit || timed(req, null, 4000, 30000).then(function (r) { if (r && (r.ok || r.type === "opaque")) c.put(req, r.clone()); return r; });
       });
     }));
     return;
@@ -122,7 +118,8 @@ self.addEventListener("fetch", function (e) {
   var nav = req.mode === "navigate", key = u.origin + u.pathname, off = u.searchParams.get("offv");
   if (nav && /^\?lock=/.test(u.search)) { e.respondWith(lockScreen()); return; }
   var answer = getKeys().then(function (k) {
-    if (!k) return nav ? lockScreen() : caches.open(CACHE).then(function (c) { return c.match(key); }).then(function (r) { return r && off === null ? r : fetch(req); });
+    if (!k && off !== null) return Response.error();          /* never save a locked page in place of a real one */
+    if (!k) return nav ? lockScreen() : caches.open(CACHE).then(function (c) { return c.match(key); }).then(function (r) { return r || timed(req, null, 10000, 60000); });
     var path = pathOf(u);
     if (off !== null) return secret(k, path, off || "1").then(function (r) { return r || Response.error(); });
     return caches.open(CACHE).then(function (c) {
@@ -130,25 +127,17 @@ self.addEventListener("fetch", function (e) {
         return c.match(key).then(function (hit) { return hit || (key.charAt(key.length - 1) === "/" ? c.match(key + "index.html") : null); })
           .then(function (hit) { return nav && path === "index.html" ? real(hit) : hit; });
       };
-      /* Pages, their text bundles and scripts: the newest copy while online; the saved copy when offline or when
-         the network is slow. Pictures and fonts: the saved copy first. */
-      if (!nav && !/(\.html|\.json|\.js|\/)$/.test(u.pathname))
-        return saved().then(function (hit) { return hit || secret(k, path).then(function (r) { return r || fetch(req); }); });
-      var net = secret(k, path).then(function (r) {
-        if (!r) return null;
-        c.put(key, r.clone()).catch(function () {});
-        if (key.charAt(key.length - 1) === "/") c.put(key + "index.html", r.clone()).catch(function () {});
-        return r;
-      });
-      var slow = new Promise(function (res) { setTimeout(function () { res("slow"); }, 4000); });
-      return Promise.race([net, slow]).then(function (r) {
-        if (r && r !== "slow") return r;
-        return saved().then(function (hit) {
-          return hit || net.then(function (r2) {
-            if (r2) return r2;
-            if (nav) return c.match(scope + "index.html").then(real).then(function (h) { return h || lockScreen(); });
-            return Response.error();
-          });
+      /* Always the saved copy first, so the app opens at once. The first page brings changed files in the
+         background (offline.json) and they are shown the next time the app is opened. */
+      return saved().then(function (hit) {
+        return hit || secret(k, path).then(function (r) {
+          if (r) {
+            c.put(key, r.clone()).catch(function () {});
+            if (key.charAt(key.length - 1) === "/") c.put(key + "index.html", r.clone()).catch(function () {});
+            return r;
+          }
+          if (nav) return c.match(scope + "index.html").then(real).then(function (h) { return h || lockScreen(); });
+          return Response.error();
         });
       });
     });
